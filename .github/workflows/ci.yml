@@ -37,6 +37,7 @@ jobs:
       - run: npm ci
       - run: npm run build --workspace=@18bites/shared
       - run: npm run generate --workspace=@18bites/db
+      - run: npm run build --workspace=@18bites/db
       - run: npm run push --workspace=@18bites/db
       - run: npm run build --workspace=@18bites/api
       - run: npm run build --workspace=@18bites/web
