@@ -8,7 +8,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import { api, clearToken, getToken, setToken } from "./api";
+import { api, clearToken, getToken, refreshAccessToken, setToken } from "./api";
 
 export interface AuthUser {
   id: string;
@@ -34,12 +34,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const refreshUser = useCallback(async () => {
-    if (!getToken()) {
-      setUser(null);
-      setLoading(false);
-      return;
-    }
     try {
+      if (!getToken()) {
+        const fromCookie = await refreshAccessToken();
+        if (!fromCookie) {
+          setUser(null);
+          return;
+        }
+      }
       const me = await api<AuthUser>("/auth/me");
       setUser(me);
     } catch {

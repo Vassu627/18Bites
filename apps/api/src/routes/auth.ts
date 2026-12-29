@@ -255,22 +255,7 @@ router.post("/kitchen/login", async (req, res) => {
     return;
   }
 
-  const payload = {
-    sub: user.id,
-    roles: user.roles as SharedUserRole[],
-    vendorId: user.kitchenVendorId ?? undefined,
-  };
-
-  res.json({
-    accessToken: signAccessToken(payload),
-    user: {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      roles: user.roles,
-      vendorId: user.kitchenVendorId,
-    },
-  });
+  res.json(issueSession(res, user));
 });
 
 router.post("/refresh", async (req, res) => {
