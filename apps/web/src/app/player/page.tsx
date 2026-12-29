@@ -6,11 +6,12 @@ import { OrderFlowSteps } from "@/components/player/OrderFlowSteps";
 import { api, formatINR } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import {
+  clampFinishLocal,
   datetimeLocalToIso,
   defaultFinishLocal,
   formatLocalFinishLabel,
   isLocalFinishInFuture,
-  minDatetimeLocalNow,
+  minDatetimeLocalFuture,
 } from "@/lib/datetime-local";
 
 interface Ground {
@@ -72,6 +73,16 @@ export default function PlayerHomePage() {
     api<Recommendation[]>(`/grounds/${groundId}/recommendations`).then(setRecs).catch(() => setRecs([]));
   }, [groundId]);
 
+  useEffect(() => {
+    if (step !== 1) return;
+    const { value, clamped } = clampFinishLocal(finishAt);
+    if (clamped) {
+      setFinishAt(value);
+      setFinishError("Past times aren't allowed — pick a future date and time (AM/PM after now).");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only re-check when opening step 1
+  }, [step]);
+
   const cartLines = useMemo(() => {
     if (!menu) return [];
     const all = [...menu.categories.flatMap((c) => c.items), ...menu.uncategorized];
@@ -93,7 +104,7 @@ export default function PlayerHomePage() {
   async function placeOrder() {
     if (!groundId || !finishAt || cartLines.length === 0) return;
     if (!isLocalFinishInFuture(finishAt)) {
-      setMessage("Expected finish time must be in the future");
+      setMessage("Finish time cannot be in the past — update to a future AM/PM slot.");
       setStep(1);
       return;
     }
@@ -178,8 +189,8 @@ export default function PlayerHomePage() {
         <section className="card-player mx-auto max-w-lg">
           <h2 className="font-serif text-xl text-brand-main">Expected finish time</h2>
           <p className="mt-1 text-sm text-brand-muted">
-            We&apos;ll time kitchen prep and rider delivery around this. Times are in your local
-            timezone.
+            Pick a <strong className="text-brand-main">future</strong> date and time in your local
+            timezone. Past slots (earlier AM/PM today or any earlier day) cannot be used.
           </p>
           <p className="mt-3 text-sm text-brand-mint">{selectedGround?.name}</p>
           <div className="mt-6">
@@ -188,14 +199,24 @@ export default function PlayerHomePage() {
               type="datetime-local"
               className="input-player"
               value={finishAt}
-              min={minDatetimeLocalNow()}
+              min={minDatetimeLocalFuture()}
+              step={900}
               onChange={(e) => {
-                setFinishAt(e.target.value);
-                setFinishError("");
+                const { value, clamped } = clampFinishLocal(e.target.value);
+                setFinishAt(value);
+                setFinishError(
+                  clamped
+                    ? "That time has already passed. Choose a later time (PM/AM after now)."
+                    : ""
+                );
               }}
             />
+            <p className="mt-3 rounded-lg border border-brand-border/80 bg-brand-deep/40 px-3 py-2 text-sm text-brand-main">
+              Selected:{" "}
+              <span className="font-semibold text-brand-mint">{formatLocalFinishLabel(finishAt)}</span>
+            </p>
             <p className="mt-2 text-xs text-brand-muted">
-              Shown: {formatLocalFinishLabel(finishAt)}
+              12-hour clock with AM/PM · earliest slot is about 15 minutes from now
             </p>
           </div>
           {finishError && <p className="mt-2 text-sm text-brand-error">{finishError}</p>}
@@ -208,7 +229,9 @@ export default function PlayerHomePage() {
               className="btn-bites flex-1"
               onClick={() => {
                 if (!isLocalFinishInFuture(finishAt)) {
-                  setFinishError("Pick a finish time in the future");
+                  setFinishError(
+                    "Pick a future finish time — not an earlier AM/PM slot or a past date."
+                  );
                   return;
                 }
                 setFinishError("");

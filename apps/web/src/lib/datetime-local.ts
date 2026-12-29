@@ -13,28 +13,57 @@ export function datetimeLocalToIso(local: string): string {
   return d.toISOString();
 }
 
-/** Default: 3 hours from now, local time */
-export function defaultFinishLocal(): string {
+/** Earliest allowed slot: next 15-minute mark after now (local) */
+export function minDatetimeLocalFuture(): string {
   const d = new Date();
-  d.setHours(d.getHours() + 3);
+  d.setSeconds(0, 0);
+  const mins = d.getMinutes();
+  const bump = mins % 15 === 0 ? 15 : 15 - (mins % 15);
+  d.setMinutes(mins + bump);
   return toDatetimeLocalValue(d);
 }
 
-/** Minimum selectable value (now, local) — use as input `min` */
+/** Default: 3 hours from now, but not before minimum future slot */
+export function defaultFinishLocal(): string {
+  const d = new Date();
+  d.setHours(d.getHours() + 3);
+  d.setSeconds(0, 0);
+  const local = toDatetimeLocalValue(d);
+  const min = minDatetimeLocalFuture();
+  return local < min ? min : local;
+}
+
+/** @deprecated use minDatetimeLocalFuture */
 export function minDatetimeLocalNow(): string {
-  return toDatetimeLocalValue(new Date());
+  return minDatetimeLocalFuture();
 }
 
 export function isLocalFinishInFuture(local: string): boolean {
   const t = new Date(local).getTime();
-  return !Number.isNaN(t) && t >= Date.now() - 60_000;
+  const minT = new Date(minDatetimeLocalFuture()).getTime();
+  return !Number.isNaN(t) && t >= minT - 60_000;
 }
 
+/** User-facing label with explicit AM/PM */
 export function formatLocalFinishLabel(local: string): string {
   const d = new Date(local);
   if (Number.isNaN(d.getTime())) return local;
-  return d.toLocaleString(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
+  return d.toLocaleString("en-IN", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
   });
+}
+
+/** If value is before minimum, return minimum (for clamping typed/pasted past times) */
+export function clampFinishLocal(local: string): { value: string; clamped: boolean } {
+  const min = minDatetimeLocalFuture();
+  if (!local || local < min) {
+    return { value: min, clamped: true };
+  }
+  return { value: local, clamped: false };
 }
