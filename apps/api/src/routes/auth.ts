@@ -7,10 +7,18 @@ import {
   otpVerifySchema,
   kitchenLoginSchema,
   playerProfileUpdateSchema,
+  googleSignInSchema,
+  demoSignInSchema,
 } from "@18bites/shared";
+import { config } from "../config";
+import { DEMO_EMAILS } from "../lib/demoUsers";
 import { generateOtp, hashOtp } from "../lib/crypto";
+import { verifyGoogleIdToken } from "../lib/googleAuth";
+import { assertPortalAccess, type AuthPortal } from "../lib/portalAccess";
+import { canRevealDevOtp } from "../lib/otpPolicy";
 import { sendSms } from "../lib/sms";
-import { signAccessToken, signRefreshToken, verifyRefreshToken } from "../lib/jwt";
+import { issueSession } from "../lib/session";
+import { signAccessToken, verifyRefreshToken } from "../lib/jwt";
 import type { AuthRequest } from "../middleware/auth";
 import { authenticate } from "../middleware/auth";
 import type { UserRole as SharedUserRole } from "@18bites/shared";
@@ -37,24 +45,44 @@ router.post("/otp/request", otpLimiter, async (req, res) => {
     where: { phone },
     include: { riderProfile: true },
   });
-  if (!user) {
-    user = await prisma.user.create({
-      data: {
-        phone,
-        roles: [role as UserRole],
-      },
-      include: { riderProfile: true },
-    });
-  } else if (!user.roles.includes(role as UserRole)) {
-    user = await prisma.user.update({
-      where: { id: user.id },
-      data: { roles: { set: [...new Set([...user.roles, role as UserRole])] } },
-      include: { riderProfile: true },
-    });
+
+  if (role === "PLAYER") {
+    if (!user) {
+      user = await prisma.user.create({
+        data: {
+          phone,
+          roles: [UserRole.PLAYER],
+        },
+        include: { riderProfile: true },
+      });
+    } else if (!user.roles.includes(UserRole.PLAYER)) {
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          roles: { set: [...new Set([...user.roles, UserRole.PLAYER])] },
+        },
+        include: { riderProfile: true },
+      });
+    }
+  } else if (role === "RIDER") {
+    if (!user?.roles.includes(UserRole.RIDER)) {
+      res.status(403).json({
+        error: "Rider accounts are created by an administrator. Use a seeded rider phone or contact ops.",
+      });
+      return;
+    }
+    if (!user.riderProfile) {
+      await prisma.riderProfile.create({ data: { userId: user.id } });
+      user = await prisma.user.findUnique({
+        where: { phone },
+        include: { riderProfile: true },
+      });
+    }
   }
 
-  if (role === "RIDER" && !user.riderProfile) {
-    await prisma.riderProfile.create({ data: { userId: user.id } });
+  if (!user) {
+    res.status(500).json({ error: "Could not resolve user for OTP" });
+    return;
   }
 
   await prisma.otpChallenge.create({
@@ -68,8 +96,7 @@ router.post("/otp/request", otpLimiter, async (req, res) => {
 
   await sendSms(phone, `Your 18Bites verification code is ${code}. Valid for 10 minutes.`);
 
-  const devPayload =
-    process.env.SMS_PROVIDER === "mock" ? { devCode: code } : {};
+  const devPayload = canRevealDevOtp(phone) ? { devCode: code } : {};
 
   res.json({ ok: true, message: "OTP sent", ...devPayload });
 });
@@ -114,31 +141,97 @@ router.post("/otp/verify", async (req, res) => {
     return;
   }
 
-  const payload = {
-    sub: user.id,
-    roles: user.roles as SharedUserRole[],
-    vendorId: user.kitchenVendorId ?? undefined,
+  res.json(issueSession(res, user));
+});
+
+router.post("/google", async (req, res) => {
+  const parsed = googleSignInSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.flatten() });
+    return;
+  }
+  const { idToken, portal } = parsed.data;
+
+  let profile;
+  try {
+    profile = await verifyGoogleIdToken(idToken);
+  } catch (e) {
+    res.status(401).json({ error: (e as Error).message });
+    return;
+  }
+
+  if (!profile.emailVerified) {
+    res.status(403).json({ error: "Use a verified Google email" });
+    return;
+  }
+
+  let user = await prisma.user.findUnique({ where: { email: profile.email } });
+
+  if (!user) {
+    if (portal !== "player") {
+      res.status(403).json({
+        error:
+          "No account for this email. New sign-ups are players only; riders and kitchen are added by an admin.",
+      });
+      return;
+    }
+    user = await prisma.user.create({
+      data: {
+        email: profile.email,
+        name: profile.name,
+        roles: [UserRole.PLAYER],
+      },
+    });
+  } else if (!user.name && profile.name) {
+    user = await prisma.user.update({
+      where: { id: user.id },
+      data: { name: profile.name },
+    });
+  }
+
+  const denied = assertPortalAccess(user.roles, portal);
+  if (denied) {
+    res.status(403).json({ error: denied });
+    return;
+  }
+
+  res.json(issueSession(res, user));
+});
+
+router.post("/demo", async (req, res) => {
+  if (!config.demoAuthEnabled) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  const parsed = demoSignInSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.flatten() });
+    return;
+  }
+  const { portal } = parsed.data;
+  if (portal === "admin") {
+    res.status(403).json({ error: "Admin demo is disabled. Use your own admin Google account." });
+    return;
+  }
+
+  const emailMap: Record<Exclude<AuthPortal, "admin">, string> = {
+    player: DEMO_EMAILS.player,
+    kitchen: DEMO_EMAILS.kitchen,
+    rider: DEMO_EMAILS.rider,
   };
+  const user = await prisma.user.findUnique({ where: { email: emailMap[portal] } });
+  if (!user) {
+    res.status(404).json({ error: "Demo user missing — run db:seed" });
+    return;
+  }
 
-  const accessToken = signAccessToken(payload);
-  const refreshToken = signRefreshToken(payload);
+  const denied = assertPortalAccess(user.roles, portal);
+  if (denied) {
+    res.status(403).json({ error: denied });
+    return;
+  }
 
-  res.cookie("refreshToken", refreshToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-  });
-
-  res.json({
-    accessToken,
-    user: {
-      id: user.id,
-      phone: user.phone,
-      name: user.name,
-      roles: user.roles,
-    },
-  });
+  res.json(issueSession(res, user));
 });
 
 router.post("/kitchen/login", async (req, res) => {
@@ -226,9 +319,26 @@ router.patch("/me", authenticate, async (req: AuthRequest, res) => {
     res.status(400).json({ error: parsed.error.flatten() });
     return;
   }
+  let phone: string | undefined;
+  if (parsed.data.phone !== undefined && parsed.data.phone !== "") {
+    const digits = parsed.data.phone.replace(/\D/g, "");
+    if (digits.length < 10 || digits.length > 15) {
+      res.status(400).json({ error: "Invalid phone number" });
+      return;
+    }
+    phone = parsed.data.phone.trim().startsWith("+")
+      ? parsed.data.phone.trim()
+      : digits.length === 10
+        ? `+91${digits}`
+        : `+${digits}`;
+  }
+
   const user = await prisma.user.update({
     where: { id: req.user!.sub },
-    data: { name: parsed.data.name },
+    data: {
+      name: parsed.data.name,
+      ...(phone !== undefined ? { phone } : {}),
+    },
   });
   res.json({
     id: user.id,

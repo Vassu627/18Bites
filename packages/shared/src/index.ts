@@ -33,9 +33,12 @@ export function canTransitionOrderStatus(from: OrderStatus, to: OrderStatus): bo
   return ORDER_STATUS_TRANSITIONS[from].includes(to);
 }
 
+/** Public OTP login: players sign up; riders must already exist (admin-created). */
+export const otpRequestRoleSchema = z.enum(["PLAYER", "RIDER"]);
+
 export const otpRequestSchema = z.object({
   phone: z.string().min(10).max(15),
-  role: UserRole.optional().default("PLAYER"),
+  role: otpRequestRoleSchema.optional().default("PLAYER"),
 });
 
 export const otpVerifySchema = z.object({
@@ -43,8 +46,21 @@ export const otpVerifySchema = z.object({
   code: z.string().length(6),
 });
 
+export const authPortalSchema = z.enum(["player", "rider", "kitchen", "admin"]);
+
+export const googleSignInSchema = z.object({
+  idToken: z.string().min(20),
+  portal: authPortalSchema.default("player"),
+});
+
+export const demoSignInSchema = z.object({
+  portal: authPortalSchema,
+});
+
 export const playerProfileUpdateSchema = z.object({
   name: z.string().trim().min(2).max(80),
+  /** Optional contact for riders; not verified at this stage */
+  phone: z.string().trim().max(20).optional(),
 });
 
 export const kitchenLoginSchema = z.object({

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Dancing_Script, Inter, Playfair_Display } from "next/font/google";
 import "./globals.css";
-import { AuthProvider } from "@/lib/auth-context";
+import { AppProviders } from "@/components/auth/AppProviders";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -34,7 +34,7 @@ export default function RootLayout({
       <body
         className={`${inter.variable} ${playfair.variable} ${dancing.variable} font-sans antialiased`}
       >
-        <AuthProvider>{children}</AuthProvider>
+        <AppProviders>{children}</AppProviders>
       </body>
     </html>
   );

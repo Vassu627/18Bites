@@ -17,4 +17,12 @@ export const config = {
   twilioFrom: process.env.TWILIO_FROM_NUMBER || "",
   deliveryBufferMinutes: 15,
   corsOrigin: process.env.CORS_ORIGIN || "http://localhost:3000",
+  /** Comma-separated E.164 phones; dev OTP in JSON only for these when SMS_PROVIDER=mock */
+  mockOtpPhones: (process.env.MOCK_OTP_PHONES || "")
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean),
+  googleClientId: process.env.GOOGLE_CLIENT_ID || "",
+  /** Local / interview demos: POST /auth/demo without Google */
+  demoAuthEnabled: process.env.DEMO_AUTH === "true",
 };

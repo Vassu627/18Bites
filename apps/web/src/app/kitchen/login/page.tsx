@@ -1,60 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
 import { Logo } from "@/components/Logo";
-import { api } from "@/lib/api";
-import { useAuth } from "@/lib/auth-context";
+import { GoogleSignInPanel } from "@/components/auth/GoogleSignInPanel";
 
 export default function KitchenLoginPage() {
-  const router = useRouter();
-  const { loginWithToken } = useAuth();
-  const [email, setEmail] = useState("kitchen@18bites.local");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-
-  async function submit() {
-    setError("");
-    try {
-      const res = await api<{
-        accessToken: string;
-        user: { id: string; email: string; name: string; roles: string[]; vendorId: string };
-      }>("/auth/kitchen/login", {
-        method: "POST",
-        body: JSON.stringify({ email, password }),
-      });
-      loginWithToken(res.accessToken, res.user);
-      router.push("/kitchen");
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
-
   return (
-    <main className="theme-portal mx-auto flex min-h-screen max-w-md flex-col justify-center px-6">
-      <div className="mb-8">
+    <main className="mx-auto flex min-h-[70vh] max-w-md flex-col justify-center px-6 py-12">
+      <div className="mb-6 flex justify-center">
         <Logo href="/" height={44} />
       </div>
-      <h1 className="text-2xl font-bold text-brand-main">Kitchen sign in</h1>
-      <div className="mt-6 space-y-4">
-        <div>
-          <label className="label">Email</label>
-          <input className="input" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </div>
-        <div>
-          <label className="label">Password</label>
-          <input
-            type="password"
-            className="input"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </div>
-        <button className="btn-primary w-full" onClick={submit}>Enter dashboard</button>
-        {error && <p className="text-sm text-brand-error">{error}</p>}
+      <h1 className="font-serif text-2xl text-brand-main">Kitchen sign-in</h1>
+      <p className="mt-2 text-sm text-brand-muted">
+        Staff Google emails are linked to your vendor by an administrator.
+      </p>
+      <div className="mt-8">
+        <GoogleSignInPanel portal="kitchen" showHeadings={false} />
       </div>
-      <Link href="/" className="mt-8 text-sm text-brand-muted hover:text-brand-mint">← Home</Link>
+      <Link href="/" className="mt-8 text-center text-sm text-brand-muted hover:text-brand-mint">
+        ← Back to 18Bites
+      </Link>
     </main>
   );
 }

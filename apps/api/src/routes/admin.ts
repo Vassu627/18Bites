@@ -1,5 +1,4 @@
 import { Router } from "express";
-import bcrypt from "bcryptjs";
 import { prisma, UserRole } from "@18bites/db";
 import {
   groundCreateSchema,
@@ -59,47 +58,63 @@ router.post("/menu/items", async (req, res) => {
 });
 
 router.post("/kitchen-users", async (req, res) => {
-  const { email, password, name, vendorId } = req.body as {
+  const { email, name, vendorId } = req.body as {
     email?: string;
-    password?: string;
     name?: string;
     vendorId?: string;
   };
-  if (!email || !password || !vendorId) {
-    res.status(400).json({ error: "email, password, vendorId required" });
+  if (!email || !vendorId) {
+    res.status(400).json({ error: "email and vendorId required" });
     return;
   }
-  const passwordHash = await bcrypt.hash(password, 10);
-  const user = await prisma.user.create({
-    data: {
-      email,
-      passwordHash,
+  const normalized = email.toLowerCase().trim();
+  const user = await prisma.user.upsert({
+    where: { email: normalized },
+    create: {
+      email: normalized,
       name,
       roles: [UserRole.KITCHEN],
       kitchenVendorId: vendorId,
     },
+    update: {
+      name,
+      roles: { set: [UserRole.KITCHEN] },
+      kitchenVendorId: vendorId,
+    },
   });
-  res.status(201).json({ id: user.id, email: user.email, vendorId });
+  res.status(201).json({ id: user.id, email: user.email, vendorId: user.kitchenVendorId });
 });
 
 router.post("/riders", async (req, res) => {
-  const { phone, name } = req.body as { phone?: string; name?: string };
-  if (!phone) {
-    res.status(400).json({ error: "phone required" });
+  const { email, name, phone } = req.body as {
+    email?: string;
+    name?: string;
+    phone?: string;
+  };
+  if (!email) {
+    res.status(400).json({ error: "email required (rider signs in with Google)" });
     return;
   }
+  const normalized = email.toLowerCase().trim();
   const user = await prisma.user.upsert({
-    where: { phone },
+    where: { email: normalized },
     create: {
-      phone,
+      email: normalized,
+      phone: phone || null,
       name,
-      roles: [UserRole.RIDER],
+      roles: [UserRole.RIDER, UserRole.PLAYER],
       riderProfile: { create: {} },
     },
     update: {
       name,
+      phone: phone || undefined,
       roles: { set: [UserRole.RIDER, UserRole.PLAYER] },
     },
+  });
+  await prisma.riderProfile.upsert({
+    where: { userId: user.id },
+    create: { userId: user.id },
+    update: {},
   });
   res.status(201).json(user);
 });

@@ -13,6 +13,7 @@ export default function PlayerOnboardingPage() {
   const router = useRouter();
   const { user, loading, refreshUser } = useAuth();
   const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -31,9 +32,14 @@ export default function PlayerOnboardingPage() {
     }
     setSaving(true);
     try {
+      const payload: { name: string; phone?: string } = { name: trimmed };
+      const phoneDigits = phone.replace(/\D/g, "");
+      if (phoneDigits.length >= 10) {
+        payload.phone = phoneDigits.length === 10 ? `+91${phoneDigits}` : `+${phoneDigits}`;
+      }
       await api("/auth/me", {
         method: "PATCH",
-        body: JSON.stringify({ name: trimmed }),
+        body: JSON.stringify(payload),
       });
       await refreshUser();
       router.push("/player");
@@ -79,22 +85,38 @@ export default function PlayerOnboardingPage() {
           What should we call you?
         </h1>
         <p className="mt-2 text-center text-sm text-brand-muted">
-          Add your name so kitchen and riders know who&apos;s ordering.
+          Add your name and mobile so riders can reach you. SMS verification comes later.
         </p>
 
-        <div className="mt-8">
-          <label htmlFor="player-name" className="mb-2 block text-sm text-brand-muted">
-            Your name
-          </label>
-          <input
-            id="player-name"
-            className="input-player"
-            placeholder="e.g. Rahul Sharma"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            autoComplete="name"
-            maxLength={80}
-          />
+        <div className="mt-8 space-y-4">
+          <div>
+            <label htmlFor="player-name" className="mb-2 block text-sm text-brand-muted">
+              Your name
+            </label>
+            <input
+              id="player-name"
+              className="input-player"
+              placeholder="e.g. Rahul Sharma"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              autoComplete="name"
+              maxLength={80}
+            />
+          </div>
+          <div>
+            <label htmlFor="player-phone" className="mb-2 block text-sm text-brand-muted">
+              Mobile number (optional)
+            </label>
+            <input
+              id="player-phone"
+              className="input-player"
+              placeholder="+91 98765 43210"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              autoComplete="tel"
+              inputMode="tel"
+            />
+          </div>
         </div>
 
         {error && <p className="mt-4 text-center text-sm text-brand-error">{error}</p>}

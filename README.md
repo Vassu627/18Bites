@@ -22,14 +22,18 @@ Cricket-ground food pre-ordering: schedule by expected finish time, kitchen dash
 - Web: http://localhost:3000  
 - API: http://localhost:4000  
 
-### Demo accounts (after seed)
+### Sign-in
 
-| Role    | Login |
+**Google OAuth** for all portals — see [docs/GOOGLE_AUTH.md](docs/GOOGLE_AUTH.md).
+
+Local without Google: set `DEMO_AUTH=true` and `NEXT_PUBLIC_DEMO_AUTH=true`, then use **Try demo** on login pages.
+
+| Role    | Access |
 |---------|--------|
-| Admin   | admin@18bites.local / admin123 |
-| Kitchen | kitchen@18bites.local / kitchen123 |
-| Rider   | +919999000001 (OTP in API log when `SMS_PROVIDER=mock`) |
-| Player  | any phone + OTP from API log |
+| Player  | Any Google account (new → player) |
+| Kitchen | Google email added by admin |
+| Rider   | Google email added by admin |
+| Admin   | Email in `ADMIN_EMAIL` at seed time |
 
 ## Deployment notes
 

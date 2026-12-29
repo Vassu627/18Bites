@@ -4,8 +4,6 @@ dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
 dotenv.config({ path: path.resolve(__dirname, "../.env") });
 
 import { PrismaClient, UserRole } from "@prisma/client";
-import bcrypt from "bcryptjs";
-
 const prisma = new PrismaClient();
 
 async function main() {
@@ -148,25 +146,22 @@ async function main() {
     });
   }
 
-  const adminHash = await bcrypt.hash("admin123", 10);
+  const adminEmail = (process.env.ADMIN_EMAIL || "admin@18bites.local").toLowerCase();
   await prisma.user.upsert({
-    where: { email: "admin@18bites.local" },
-    update: {},
+    where: { email: adminEmail },
+    update: { roles: { set: [UserRole.ADMIN] } },
     create: {
-      email: "admin@18bites.local",
-      passwordHash: adminHash,
+      email: adminEmail,
       name: "Platform Admin",
       roles: [UserRole.ADMIN],
     },
   });
 
-  const kitchenHash = await bcrypt.hash("kitchen123", 10);
   await prisma.user.upsert({
     where: { email: "kitchen@18bites.local" },
     update: {},
     create: {
       email: "kitchen@18bites.local",
-      passwordHash: kitchenHash,
       name: "North Kitchen",
       roles: [UserRole.KITCHEN],
       kitchenVendorId: vendor1.id,
@@ -174,31 +169,93 @@ async function main() {
   });
 
   await prisma.user.upsert({
-    where: { phone: "+919999000001" },
+    where: { email: "demo.player@18bites.local" },
     update: {},
     create: {
-      phone: "+919999000001",
-      name: "Rider Rahul",
-      roles: [UserRole.RIDER, UserRole.PLAYER],
-      riderProfile: { create: { vehicle: "Bike", isAvailable: true } },
+      email: "demo.player@18bites.local",
+      name: "Demo Player",
+      roles: [UserRole.PLAYER],
     },
   });
 
-  await prisma.user.upsert({
-    where: { phone: "+919999000002" },
-    update: {},
-    create: {
-      phone: "+919999000002",
-      name: "Rider Priya",
-      roles: [UserRole.RIDER, UserRole.PLAYER],
-      riderProfile: { create: { vehicle: "Scooter", isAvailable: false } },
-    },
+  async function seedRider(opts: {
+    email: string;
+    phone: string;
+    name: string;
+    vehicle: string;
+    isAvailable: boolean;
+  }) {
+    const email = opts.email.toLowerCase();
+    const byEmail = await prisma.user.findUnique({ where: { email } });
+    if (byEmail) {
+      await prisma.user.update({
+        where: { id: byEmail.id },
+        data: {
+          phone: opts.phone,
+          name: opts.name,
+          roles: { set: [UserRole.RIDER, UserRole.PLAYER] },
+        },
+      });
+    } else {
+      const byPhone = await prisma.user.findUnique({ where: { phone: opts.phone } });
+      if (byPhone) {
+        await prisma.user.update({
+          where: { id: byPhone.id },
+          data: {
+            email,
+            name: opts.name,
+            roles: { set: [UserRole.RIDER, UserRole.PLAYER] },
+          },
+        });
+      } else {
+        await prisma.user.create({
+          data: {
+            email,
+            phone: opts.phone,
+            name: opts.name,
+            roles: [UserRole.RIDER, UserRole.PLAYER],
+            riderProfile: {
+              create: { vehicle: opts.vehicle, isAvailable: opts.isAvailable },
+            },
+          },
+        });
+      }
+    }
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (user) {
+      await prisma.riderProfile.upsert({
+        where: { userId: user.id },
+        create: {
+          userId: user.id,
+          vehicle: opts.vehicle,
+          isAvailable: opts.isAvailable,
+        },
+        update: { vehicle: opts.vehicle, isAvailable: opts.isAvailable },
+      });
+    }
+  }
+
+  await seedRider({
+    email: "rider.rahul@18bites.local",
+    phone: "+919999000001",
+    name: "Rider Rahul",
+    vehicle: "Bike",
+    isAvailable: true,
+  });
+
+  await seedRider({
+    email: "rider.priya@18bites.local",
+    phone: "+919999000002",
+    name: "Rider Priya",
+    vehicle: "Scooter",
+    isAvailable: false,
   });
 
   console.log("Seed complete.");
-  console.log("Admin: admin@18bites.local / admin123");
-  console.log("Kitchen: kitchen@18bites.local / kitchen123");
-  console.log("Riders: +919999000001, +919999000002 (OTP in API logs when SMS_PROVIDER=mock)");
+  console.log(`Admin Google email: ${adminEmail} (set ADMIN_EMAIL in .env before seed to use your Gmail)`);
+  console.log("Kitchen demo: kitchen@18bites.local — add staff via Admin with their real Google emails");
+  console.log("Rider demo: rider.rahul@18bites.local — map to your Gmail in DB or use DEMO_AUTH try-demo buttons");
+  console.log("Demo player: demo.player@18bites.local (DEMO_AUTH=true + /auth/demo)");
 }
 
 main()
