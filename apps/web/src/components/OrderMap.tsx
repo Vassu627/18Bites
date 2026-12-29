@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { io, Socket } from "socket.io-client";
 import { api, getToken } from "@/lib/api";
@@ -46,7 +47,14 @@ export function OrderMap({ orderId, groundLat, groundLng }: Props) {
     const src = `https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/${overlay}/${groundLng},${groundLat},13,0/600x320@2x?access_token=${mapToken}`;
     return (
       <div className="space-y-2">
-        <img src={src} alt="Delivery map" className="w-full rounded-lg border border-brand-border" />
+        <Image
+          src={src}
+          alt="Delivery map"
+          width={1200}
+          height={640}
+          className="w-full rounded-lg border border-brand-border"
+          unoptimized
+        />
         {rider && (
           <p className="text-xs text-brand-muted">
             Rider last seen {new Date(rider.recordedAt).toLocaleTimeString()}

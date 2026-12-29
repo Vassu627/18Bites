@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api, formatINR } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
@@ -35,18 +35,18 @@ export default function KitchenDashboardPage() {
   const [riders, setRiders] = useState<Rider[]>([]);
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
 
-  async function load() {
+  const load = useCallback(async () => {
     const [o, r] = await Promise.all([
       api<Order[]>(`/kitchen/orders?date=${date}`),
       api<Rider[]>("/kitchen/riders"),
     ]);
     setOrders(o);
     setRiders(r);
-  }
+  }, [date]);
 
   useEffect(() => {
     if (user) load().catch(console.error);
-  }, [user, date]);
+  }, [user, load]);
 
   async function advance(order: Order) {
     const next = NEXT[order.status];
