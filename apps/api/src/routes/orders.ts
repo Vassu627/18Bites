@@ -3,6 +3,8 @@ import { prisma, OrderStatus } from "@18bites/db";
 import {
   createOrderSchema,
   updateFinishTimeSchema,
+  parseFinishTime,
+  finishTimeValidationError,
   type OrderStatus as SharedOrderStatus,
 } from "@18bites/shared";
 import { authenticate, requireRoles, type AuthRequest } from "../middleware/auth";
@@ -46,7 +48,12 @@ router.post("/", authenticate, requireRoles("PLAYER", "ADMIN"), async (req: Auth
   const maxPrep = Math.max(...menuItems.map((m) => m.prepMinutes), ground.vendorId ? 15 : 15);
   const vendor = await prisma.vendor.findUnique({ where: { id: ground.vendorId } });
   const prepMinutes = Math.max(maxPrep, vendor?.prepTimeDefaultMinutes ?? 25);
-  const finishDate = new Date(expectedFinishAt);
+  const finishDate = parseFinishTime(expectedFinishAt);
+  const pastMsg = finishTimeValidationError(finishDate);
+  if (pastMsg) {
+    res.status(400).json({ error: pastMsg });
+    return;
+  }
   const prepStartTarget = await computePrepStartTarget(finishDate, prepMinutes);
 
   let subtotal = 0;
@@ -172,7 +179,12 @@ router.patch("/:id/finish-time", authenticate, requireRoles("PLAYER"), async (re
     return;
   }
   const maxPrep = Math.max(...order.items.map((i) => i.menuItem.prepMinutes), 15);
-  const finishDate = new Date(parsed.data.expectedFinishAt);
+  const finishDate = parseFinishTime(parsed.data.expectedFinishAt);
+  const pastMsg = finishTimeValidationError(finishDate);
+  if (pastMsg) {
+    res.status(400).json({ error: pastMsg });
+    return;
+  }
   const prepStartTarget = await computePrepStartTarget(finishDate, maxPrep);
   const updated = await prisma.order.update({
     where: { id: order.id },

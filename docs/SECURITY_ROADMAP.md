@@ -8,7 +8,7 @@
 |---|--------|--------|
 | 1 | OTP `role` privilege escalation (ADMIN via API) | ✅ Done — `auth.ts` + shared schema |
 | 2 | Mock SMS `devCode` for any phone | ✅ Done — allowlist `MOCK_OTP_PHONES` |
-| 3 | Finish time UTC / past times | ⬜ Next |
+| 3 | Finish time UTC / past times | ✅ Done — local datetime-local + Zod + API |
 | 4 | Frontend `/auth/refresh` on 401 | ⬜ |
 | 5 | Kitchen login refresh cookie | ⬜ |
 | 6 | Order tracking / socket authorization | ⬜ |

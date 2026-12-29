@@ -5,6 +5,13 @@ import { useEffect, useMemo, useState } from "react";
 import { OrderFlowSteps } from "@/components/player/OrderFlowSteps";
 import { api, formatINR } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import {
+  datetimeLocalToIso,
+  defaultFinishLocal,
+  formatLocalFinishLabel,
+  isLocalFinishInFuture,
+  minDatetimeLocalNow,
+} from "@/lib/datetime-local";
 
 interface Ground {
   id: string;
@@ -41,7 +48,8 @@ export default function PlayerHomePage() {
   const [step, setStep] = useState<OrderStep>(0);
   const [grounds, setGrounds] = useState<Ground[]>([]);
   const [groundId, setGroundId] = useState("");
-  const [finishAt, setFinishAt] = useState("");
+  const [finishAt, setFinishAt] = useState(defaultFinishLocal);
+  const [finishError, setFinishError] = useState("");
   const [menu, setMenu] = useState<MenuResponse | null>(null);
   const [recs, setRecs] = useState<Recommendation[]>([]);
   const [cart, setCart] = useState<Record<string, number>>({});
@@ -78,19 +86,17 @@ export default function PlayerHomePage() {
   const subtotal = cartLines.reduce((s, l) => s + l.item.pricePaise * l.qty, 0);
   const deliveryFee = 2000;
 
-  function defaultFinish() {
-    const d = new Date();
-    d.setHours(d.getHours() + 3);
-    return d.toISOString().slice(0, 16);
-  }
-
   function addToCart(id: string) {
     setCart((c) => ({ ...c, [id]: (c[id] || 0) + 1 }));
   }
 
   async function placeOrder() {
-    const finishIso = finishAt || defaultFinish();
-    if (!groundId || !finishIso || cartLines.length === 0) return;
+    if (!groundId || !finishAt || cartLines.length === 0) return;
+    if (!isLocalFinishInFuture(finishAt)) {
+      setMessage("Expected finish time must be in the future");
+      setStep(1);
+      return;
+    }
     setPlacing(true);
     setMessage("");
     try {
@@ -98,7 +104,7 @@ export default function PlayerHomePage() {
         method: "POST",
         body: JSON.stringify({
           groundId,
-          expectedFinishAt: new Date(finishIso).toISOString(),
+          expectedFinishAt: datetimeLocalToIso(finishAt),
           items: cartLines.map((l) => ({ menuItemId: l.item.id, quantity: l.qty })),
         }),
       });
@@ -172,7 +178,8 @@ export default function PlayerHomePage() {
         <section className="card-player mx-auto max-w-lg">
           <h2 className="font-serif text-xl text-brand-main">Expected finish time</h2>
           <p className="mt-1 text-sm text-brand-muted">
-            We&apos;ll time kitchen prep and rider delivery around this.
+            We&apos;ll time kitchen prep and rider delivery around this. Times are in your local
+            timezone.
           </p>
           <p className="mt-3 text-sm text-brand-mint">{selectedGround?.name}</p>
           <div className="mt-6">
@@ -180,15 +187,34 @@ export default function PlayerHomePage() {
             <input
               type="datetime-local"
               className="input-player"
-              value={finishAt || defaultFinish()}
-              onChange={(e) => setFinishAt(e.target.value)}
+              value={finishAt}
+              min={minDatetimeLocalNow()}
+              onChange={(e) => {
+                setFinishAt(e.target.value);
+                setFinishError("");
+              }}
             />
+            <p className="mt-2 text-xs text-brand-muted">
+              Shown: {formatLocalFinishLabel(finishAt)}
+            </p>
           </div>
+          {finishError && <p className="mt-2 text-sm text-brand-error">{finishError}</p>}
           <div className="mt-6 flex gap-3">
             <button type="button" className="btn-bites-outline flex-1" onClick={() => setStep(0)}>
               Back
             </button>
-            <button type="button" className="btn-bites flex-1" onClick={() => setStep(2)}>
+            <button
+              type="button"
+              className="btn-bites flex-1"
+              onClick={() => {
+                if (!isLocalFinishInFuture(finishAt)) {
+                  setFinishError("Pick a finish time in the future");
+                  return;
+                }
+                setFinishError("");
+                setStep(2);
+              }}
+            >
               Continue
               <span aria-hidden>→</span>
             </button>
@@ -307,9 +333,7 @@ export default function PlayerHomePage() {
             </div>
             <div className="flex justify-between gap-4 border-b border-brand-border pb-3">
               <dt className="text-brand-muted">Finish time</dt>
-              <dd className="text-right text-brand-main">
-                {new Date(finishAt || defaultFinish()).toLocaleString()}
-              </dd>
+              <dd className="text-right text-brand-main">{formatLocalFinishLabel(finishAt)}</dd>
             </div>
             <div className="border-b border-brand-border pb-3">
               <dt className="text-brand-muted">Items</dt>

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isFinishTimeInFuture } from "./finishTime";
 
 export const UserRole = z.enum(["PLAYER", "KITCHEN", "RIDER", "ADMIN"]);
 export type UserRole = z.infer<typeof UserRole>;
@@ -68,9 +69,18 @@ export const kitchenLoginSchema = z.object({
   password: z.string().min(6),
 });
 
+export { FINISH_TIME_CLOCK_SKEW_MS, finishTimeValidationError, isFinishTimeInFuture, parseFinishTime } from "./finishTime";
+
+const expectedFinishAtField = z
+  .string()
+  .datetime()
+  .refine((iso) => isFinishTimeInFuture(iso), {
+    message: "Expected finish time must be in the future",
+  });
+
 export const createOrderSchema = z.object({
   groundId: z.string().uuid(),
-  expectedFinishAt: z.string().datetime(),
+  expectedFinishAt: expectedFinishAtField,
   items: z
     .array(
       z.object({
@@ -102,7 +112,7 @@ export const deliveryCompleteSchema = z.object({
 });
 
 export const updateFinishTimeSchema = z.object({
-  expectedFinishAt: z.string().datetime(),
+  expectedFinishAt: expectedFinishAtField,
 });
 
 export const groundCreateSchema = z.object({
