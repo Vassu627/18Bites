@@ -1,0 +1,83 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --brand-midnight: #071a1f;
+  --brand-deep: #0a2025;
+  --brand-card: #102b30;
+  --brand-mint: #2dd4a8;
+  --brand-coral: #ff6b5f;
+}
+
+body {
+  @apply font-sans antialiased;
+}
+
+/* Global app shell — midnight navy + mint accents */
+.theme-player,
+.theme-portal {
+  @apply min-h-screen bg-brand-midnight text-brand-main;
+  color-scheme: dark;
+}
+
+.glass-panel {
+  @apply rounded-2xl border border-brand-border bg-brand-card/90 shadow-glass backdrop-blur-xl;
+}
+
+.btn-bites {
+  @apply inline-flex items-center justify-center gap-2 rounded-full bg-mint-gradient px-6 py-2.5 text-sm font-semibold text-brand-midnight shadow-mint transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45;
+}
+
+.btn-bites-outline {
+  @apply inline-flex items-center justify-center gap-2 rounded-full border border-brand-mint/40 bg-brand-deep/60 px-6 py-2.5 text-sm font-semibold text-brand-mint backdrop-blur-md transition hover:border-brand-mint hover:bg-brand-card disabled:cursor-not-allowed disabled:opacity-45;
+}
+
+.btn-coral {
+  @apply inline-flex items-center justify-center gap-2 rounded-full border border-brand-coral/50 bg-brand-coral/10 px-6 py-2.5 text-sm font-semibold text-brand-coral transition hover:bg-brand-coral/20 disabled:opacity-45;
+}
+
+.card-player {
+  @apply rounded-2xl border border-brand-border bg-brand-card p-6 shadow-glass;
+}
+
+.input-player {
+  @apply w-full rounded-xl border border-brand-border bg-brand-deep px-4 py-2.5 text-sm text-brand-main placeholder:text-brand-muted focus:border-brand-mint focus:outline-none focus:ring-2 focus:ring-brand-mint/25;
+}
+
+.label-player {
+  @apply mb-1.5 block text-sm font-medium text-brand-mint;
+}
+
+.text-error {
+  @apply text-brand-error;
+}
+
+.text-success {
+  @apply text-brand-success;
+}
+
+/* Kitchen / rider shared utilities */
+.btn {
+  @apply inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold transition;
+}
+
+.btn-primary {
+  @apply btn bg-brand-mint text-brand-midnight hover:bg-brand-mint-hover disabled:opacity-45;
+}
+
+.btn-secondary {
+  @apply btn border border-brand-border bg-brand-card text-brand-main hover:border-brand-mint/40 hover:bg-brand-deep;
+}
+
+.card {
+  @apply rounded-xl border border-brand-border bg-brand-card p-4 shadow-sm;
+}
+
+.input {
+  @apply w-full rounded-lg border border-brand-border bg-brand-deep px-3 py-2 text-sm text-brand-main placeholder:text-brand-muted focus:border-brand-mint focus:outline-none focus:ring-2 focus:ring-brand-mint/20;
+}
+
+.label {
+  @apply mb-1 block text-sm font-medium text-brand-muted;
+}

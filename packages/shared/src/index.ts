@@ -43,6 +43,10 @@ export const otpVerifySchema = z.object({
   code: z.string().length(6),
 });
 
+export const playerProfileUpdateSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+});
+
 export const kitchenLoginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(6),

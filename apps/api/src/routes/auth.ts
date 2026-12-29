@@ -2,7 +2,12 @@ import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import bcrypt from "bcryptjs";
 import { prisma, UserRole } from "@18bites/db";
-import { otpRequestSchema, otpVerifySchema, kitchenLoginSchema } from "@18bites/shared";
+import {
+  otpRequestSchema,
+  otpVerifySchema,
+  kitchenLoginSchema,
+  playerProfileUpdateSchema,
+} from "@18bites/shared";
 import { generateOtp, hashOtp } from "../lib/crypto";
 import { sendSms } from "../lib/sms";
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from "../lib/jwt";
@@ -205,6 +210,26 @@ router.get("/me", authenticate, async (req: AuthRequest, res) => {
     res.status(404).json({ error: "Not found" });
     return;
   }
+  res.json({
+    id: user.id,
+    phone: user.phone,
+    email: user.email,
+    name: user.name,
+    roles: user.roles,
+    vendorId: user.kitchenVendorId,
+  });
+});
+
+router.patch("/me", authenticate, async (req: AuthRequest, res) => {
+  const parsed = playerProfileUpdateSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.flatten() });
+    return;
+  }
+  const user = await prisma.user.update({
+    where: { id: req.user!.sub },
+    data: { name: parsed.data.name },
+  });
   res.json({
     id: user.id,
     phone: user.phone,
